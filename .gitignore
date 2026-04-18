@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+server/build/
+client/dist/
+
+# Environment files (never commit!)
+.env
+.env.local
+.env.*.local
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# Logs
+*.log
+npm-debug.log*
+
+# Docker volumes
+cockroach_data/

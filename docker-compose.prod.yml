@@ -1,0 +1,63 @@
+version: "3.8"
+
+# ── Production Docker Compose ─────────────────────────────────────────────────
+# Use this on your cloud VPS (DigitalOcean, AWS EC2, GCP Compute, etc.)
+#
+# Prerequisites:
+#   1. docker & docker compose installed on the server
+#   2. Build the server bundle locally: cd server && npm install && npm run build
+#   3. Copy this file + server/build/ to the server
+#   4. Set SERVER_KEY env variable (change from default!)
+#
+# Quick start on server:
+#   export SERVER_KEY=your_secret_key
+#   docker compose -f docker-compose.prod.yml up -d
+
+services:
+  cockroachdb:
+    image: cockroachdb/cockroach:latest-v23.1
+    command: start-single-node --insecure --store=attrs=ssd,path=/var/lib/cockroach/
+    restart: always
+    volumes:
+      - cockroach_data:/var/lib/cockroach
+    expose:
+      - "26257"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health?ready=1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  nakama:
+    image: heroiclabs/nakama:3.22.0
+    entrypoint:
+      - "/bin/sh"
+      - "-ecx"
+      - >
+        /nakama/nakama migrate up --database.address root@cockroachdb:26257 &&
+        exec /nakama/nakama
+        --name nakama1
+        --database.address root@cockroachdb:26257
+        --logger.level WARN
+        --session.token_expiry_sec 7200
+        --runtime.path /nakama/data/modules
+        --socket.server_key ${SERVER_KEY:-defaultkey}
+        --console.port 7351
+    restart: always
+    depends_on:
+      cockroachdb:
+        condition: service_healthy
+    volumes:
+      - ./server/build:/nakama/data/modules
+    ports:
+      - "7349:7349"    # gRPC
+      - "7350:7350"    # HTTP API + WebSocket  ← point frontend here
+      - "7351:7351"    # Admin console (restrict in firewall!)
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7350/"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  cockroach_data:

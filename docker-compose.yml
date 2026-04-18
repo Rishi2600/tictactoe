@@ -1,0 +1,61 @@
+
+services:
+  # ── CockroachDB (Nakama's required database) ─────────────────────────────
+  cockroachdb:
+    image: cockroachdb/cockroach:latest-v23.1
+    command: start-single-node --insecure --store=attrs=ssd,path=/var/lib/cockroach/
+    restart: unless-stopped
+    volumes:
+      - cockroach_data:/var/lib/cockroach
+    expose:
+      - "8080"
+      - "26257"
+    ports:
+      - "26257:26257"
+      - "8180:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health?ready=1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Nakama ──────────────────────────────────────────────────────────────
+  nakama:
+    image: heroiclabs/nakama:3.22.0
+    entrypoint:
+      - "/bin/sh"
+      - "-ecx"
+      - >
+        /nakama/nakama migrate up --database.address root@cockroachdb:26257 &&
+        exec /nakama/nakama
+        --name nakama1
+        --database.address root@cockroachdb:26257
+        --logger.level DEBUG
+        --session.token_expiry_sec 7200
+        --metrics.prometheus_port 9100
+        --runtime.path /nakama/data/modules
+        --console.port 7351
+    restart: unless-stopped
+    links:
+      - cockroachdb
+    depends_on:
+      cockroachdb:
+        condition: service_healthy
+    volumes:
+      - ./server/build:/nakama/data/modules       # compiled JS bundle
+    expose:
+      - "7349"
+      - "7350"
+      - "7351"
+    ports:
+      - "7349:7349"   # gRPC
+      - "7350:7350"   # HTTP API & WebSocket
+      - "7351:7351"   # Nakama console
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7350/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  cockroach_data:

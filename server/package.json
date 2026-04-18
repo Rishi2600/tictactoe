@@ -1,0 +1,14 @@
+{
+  "name": "tictactoe-server",
+  "version": "1.0.0",
+  "description": "Nakama TypeScript runtime for Tic-Tac-Toe",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch"
+  },
+  "devDependencies": {
+    "esbuild": "^0.21.5",
+    "typescript": "^5.4.5"
+  }
+}

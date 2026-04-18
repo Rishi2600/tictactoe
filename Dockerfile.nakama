@@ -1,0 +1,24 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Stage 1: Build the TypeScript server bundle
+# ─────────────────────────────────────────────────────────────────────────────
+FROM node:20-alpine AS builder
+
+WORKDIR /build
+
+# Install dependencies
+COPY server/package.json server/package-lock.json* ./
+RUN npm install --ignore-scripts
+
+# Copy source and build
+COPY server/ .
+RUN npm run build
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Stage 2: Nakama runtime image
+# ─────────────────────────────────────────────────────────────────────────────
+FROM heroiclabs/nakama:3.22.0
+
+# Copy the compiled JS bundle into Nakama's modules directory
+COPY --from=builder /build/build/index.js /nakama/data/modules/index.js
+
+EXPOSE 7349 7350 7351
